@@ -24,3 +24,20 @@ jobs:
               printf '%s: NOT_CONFIRMED\n' "$base"
             fi
           done
+      - name: Verify production rejects missing and invalid challenge tokens
+        run: |
+          set -eu
+          endpoint=https://yncspxfsvlqdnodlsosb.supabase.co/functions/v1/rass-public-booking
+          for kind in appointment quote; do
+            status=$(curl -sS --max-time 20 -o /tmp/rass-response.json -w '%{http_code}' -H 'Origin: https://rass.infotech-io.com.br' -H 'Content-Type: application/json' --data "{\"kind\":\"$kind\",\"payload\":{}}" "$endpoint")
+            test "$status" = 403
+            python3 -c 'import json; assert json.load(open("/tmp/rass-response.json"))["error"]=="human_verification_required"'
+            status=$(curl -sS --max-time 20 -o /tmp/rass-response.json -w '%{http_code}' -H 'Origin: https://rass.infotech-io.com.br' -H 'Content-Type: application/json' --data "{\"kind\":\"$kind\",\"payload\":{},\"turnstileToken\":\"invalid-audit-token\"}" "$endpoint")
+            test "$status" = 403
+            python3 -c 'import json; assert json.load(open("/tmp/rass-response.json"))["error"]=="human_verification_failed"'
+            printf '%s: missing and invalid tokens rejected\n' "$kind"
+          done
+          status=$(curl -sS --max-time 20 -o /tmp/rass-response.json -w '%{http_code}' -H 'Origin: https://rass.infotech-io.com.br' -H 'Content-Type: application/json' --data '{"kind":"staff","payload":{}}' "$endpoint")
+          test "$status" = 200
+          python3 -c 'import json; assert json.load(open("/tmp/rass-response.json"))["ok"] is True'
+          echo 'Public staff lookup remains available'
