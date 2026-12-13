@@ -1,0 +1,26 @@
+name: Verify public form deployment
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/verify-form-deployment.yml','assets/js/human-check.js','index.html']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check official site and alternate deployments without submitting any data
+        run: |
+          set -eu
+          for base in https://rass.infotech-io.com.br https://rass-studio.pages.dev https://lucasjanoca.github.io/Rass-Studio; do
+            if curl -fsSL --max-time 15 "$base/?audit=turnstile-v1" -o /tmp/form.html &&
+               grep -q 'human-check.js?v=1' /tmp/form.html &&
+               curl -fsSL --max-time 15 "$base/assets/js/human-check.js?v=1" -o /tmp/form.js &&
+               grep -q 'RassHumanCheck' /tmp/form.js; then
+              printf '%s: UPDATED\n' "$base"
+            else
+              printf '%s: NOT_CONFIRMED\n' "$base"
+            fi
+          done
