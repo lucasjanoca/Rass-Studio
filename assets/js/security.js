@@ -24,7 +24,7 @@ async function edgePost(kind,payload={}){
   const response=await fetch(edgeEndpoint(),{
     method:'POST',
     headers:{'Content-Type':'application/json','apikey':String(cfg.key||'')},
-    body:JSON.stringify({kind,payload}),
+    body:JSON.stringify({kind,payload,...(['appointment','quote'].includes(kind)?{turnstileToken:await window.RassHumanCheck(kind)}:{})}),
     credentials:'omit',
     referrerPolicy:'no-referrer'
   });
